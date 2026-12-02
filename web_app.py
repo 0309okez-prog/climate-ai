@@ -2,7 +2,7 @@
 기후 분석·예측 AI - 웹 버전 (Streamlit)
 - 계산(2~6단계)과 AI(7~8단계) 함수는 climate_ai.py 것을 그대로 쓴다.
 - 이 파일은 '화면'만 담당한다. 순서도는 콘솔 버전과 같다.
-- 화면 구성: 위쪽 소개 + 카드 3개 (지역 분석·AI 대화 / 전국 지도 / 계절 비교)
+- 화면 구성: 위쪽 제목 + 온난화 줄무늬 + 메뉴 3개 (지역 분석 / 전국 지도 / 계절 비교)
 
 내 컴퓨터에서 실행:  py -m streamlit run web_app.py
 """
@@ -20,47 +20,47 @@ from climate_ai import (END_YEAR, MODEL, SYSTEM_PROMPT, PERIODS, SEASONS, SAVED,
                         simulate, predict, trend_of, period_label,
                         result_text, explain, check_new_request)
 
-st.set_page_config(page_title="기후 분석·예측 AI", page_icon="🌏", layout="wide")
+st.set_page_config(page_title="기후 분석·예측 AI", layout="wide")
 
-RISK_ICON = {"주의": "🟢", "경고": "🟠", "위험": "🔴"}
-PERIOD_COLOR = {"연평균": "#4c9be8", "봄": "#6fcf7f", "여름": "#ff6b6b", "가을": "#f4a259", "겨울": "#7cc4ff"}
+RISK_RULE = {"주의": "상승폭 1℃ 미만", "경고": "상승폭 1~2℃", "위험": "상승폭 2℃ 이상"}
+PERIOD_COLOR = {"연평균": "#a9b8bd", "봄": "#93b27a", "여름": "#d8ad4f", "가을": "#b3906c", "겨울": "#7ea6c9"}
+TREND_COLOR = "#e5674a"    # 추세선·예측값
 FIRST_REQUEST = "이 결과로 미래 기후가 어떻게 될지, 그리고 우리가 할 수 있는 예방 방법을 설명해 줘."
-PAGES = [  # (이름, 아이콘, 제목, 설명)
-    ("analysis", "🔍", "지역 분석·AI 대화", "한 지역의 과거와 미래 기온을 계산하고 AI와 대화해요"),
-    ("map", "🗺️", "전국 지도", f"전국 {len(MAP_CITIES)}개 도시의 기온 상승을 한눈에 비교해요"),
-    ("season", "🍂", "계절 비교", "봄·여름·가을·겨울 중 어느 계절이 더 빨리 따뜻해질까요?"),
-]
+PAGES = [("analysis", "지역 분석"), ("map", "전국 지도"), ("season", "계절 비교")]   # (이름, 메뉴 글자)
 
 # ---------------- 화면 꾸미기 (CSS) ----------------
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
-html, body, .stApp, .stMarkdown, button, input, textarea { font-family: 'Noto Sans KR', sans-serif; }
-.stApp {   /* 우주에서 본 지구처럼: 아래쪽에 푸른 빛, 위쪽은 어두운 남색 */
-  background:
-    radial-gradient(ellipse 110% 55% at 50% 118%, rgba(45,130,255,.55), rgba(20,60,140,.15) 55%, transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% -5%, rgba(110,80,220,.25), transparent 70%),
-    radial-gradient(1px 1px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 72% 12%, #fff6, transparent),
-    radial-gradient(1px 1px at 40% 30%, #fff5, transparent), radial-gradient(1px 1px at 85% 40%, #fff6, transparent),
-    #060d1c;
-  background-attachment: fixed;
-}
-.hero-badge { display:inline-block; padding:.25rem .8rem; border:1px solid #ffffff33; border-radius:999px;
-              font-size:.8rem; color:#b9c8e4; background:#ffffff0d; }
-.hero h1 { font-size:3.1rem; font-weight:900; line-height:1.15; margin:.8rem 0 1rem; color:#fff;
-           text-shadow:0 4px 24px rgba(60,140,255,.45); }
-.hero p { color:#c5d3ea; font-size:1.05rem; line-height:1.75; }
-[class*="st-key-card_"] { border-radius:18px; padding:1.2rem 1rem 1rem; min-height:250px;
-    border:2px solid #ffffff14; box-shadow:0 12px 32px rgba(0,0,0,.45); transition:transform .15s; }
-[class*="st-key-card_"]:hover { transform:translateY(-5px); }
-[class*="st-key-card_analysis"] { background:linear-gradient(165deg,#2a6fd0 0%,#123a73 55%,#0b2142 100%); }
-[class*="st-key-card_map"]      { background:linear-gradient(165deg,#2f9b6f 0%,#155443 55%,#0b2a24 100%); }
-[class*="st-key-card_season"]   { background:linear-gradient(165deg,#c0702f 0%,#6b3b5c 55%,#2a1838 100%); }
-[class*="st-key-card_"][class*="_on"] { border-color:#9fd8ff; box-shadow:0 0 0 3px #9fd8ff55, 0 12px 32px rgba(0,0,0,.45); }
-.card-icon { font-size:3rem; line-height:1; margin-bottom:.8rem; }
-.card-title { font-size:1.12rem; font-weight:700; color:#fff; margin-bottom:.35rem; }
-.card-desc { font-size:.85rem; color:#e3ebf8; opacity:.85; min-height:3.2em; }
-.section-title { font-size:1.6rem; font-weight:800; margin:.3rem 0 .2rem; }
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap');
+html, body, .stApp, .stMarkdown, button, input, textarea,
+[data-testid="stMetric"] { font-family: 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif; }
+.stApp h1, .stApp h2, .stApp h3 { font-family: inherit; letter-spacing:-.02em; word-break:keep-all; }
+.stApp p, .stApp li { word-break:keep-all; }
+[data-testid="stHeader"] { background:transparent; }
+.block-container { max-width:1200px; padding-top:3.2rem; }
+
+/* 맨 위: 왼쪽 큰 제목, 오른쪽 소개 */
+.top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem 3rem; }
+.top h1 { font-size:clamp(2.2rem, 5vw, 3.4rem); font-weight:700; line-height:1.1; padding:0; margin:0; }
+.top p  { max-width:27rem; margin:0; color:#aebbbf; line-height:1.7; }
+
+/* 온난화 줄무늬: 한 줄이 한 해 */
+.stripes { display:flex; height:112px; margin-top:1.6rem; }
+.stripes i { flex:1; margin-right:-1px; }   /* 줄 사이 틈이 안 보이게 1px 겹치기 */
+.stripes-note { display:flex; justify-content:space-between; gap:1rem; margin:.5rem 0 1rem;
+                font-size:.82rem; color:#93a2a7; }
+
+/* 메뉴: 고른 것만 밑줄 */
+.st-key-menu { border-bottom:1px solid #34434b; margin-bottom:1rem; }
+.st-key-menu button { background:none; border:0; border-radius:0; border-bottom:3px solid transparent;
+                      padding:.6rem .1rem; margin-right:1.2rem; color:#93a2a7; }
+.st-key-menu button p { font-size:1.08rem; font-weight:600; }
+.st-key-menu button:hover { color:#eef1ee; background:none; }
+.st-key-menu [class*="_on"] button { color:#eef1ee; border-bottom-color:#e5674a; }
+
+[data-testid="stMetricValue"] { font-weight:600; font-variant-numeric:tabular-nums; }
+[data-testid="stMetricDelta"], [data-testid="stMetricDelta"] > div { background:none; padding-left:0; }
+[data-testid^="stChatMessageAvatar"] { display:none; }   /* 로봇·사람 얼굴 그림 숨기기 */
 </style>
 """, unsafe_allow_html=True)
 
@@ -82,6 +82,45 @@ def show_text(text):
     text = text.replace("<", "&lt;")                     # AI 글 속 HTML은 글자로만 보이게
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     st.markdown(text, unsafe_allow_html=True)
+
+
+def draw_stripes():
+    """온난화 줄무늬: 해마다 전국 도시 평균기온이 전체 평균보다 낮으면 파랑, 높으면 빨강"""
+    by_year = {}
+    for d in SAVED.values():
+        for y, t in zip(d["연평균"]["years"], d["연평균"]["avgs"]):
+            by_year.setdefault(y, []).append(t)
+    if not by_year:
+        return
+    temps = {y: sum(v) / len(v) for y, v in sorted(by_year.items())}
+    mean = sum(temps.values()) / len(temps)
+    biggest = max(abs(t - mean) for t in temps.values())
+
+    middle, cold, hot = (226, 224, 214), (38, 92, 140), (184, 44, 34)
+    bars = ""
+    for y, t in temps.items():
+        end = hot if t > mean else cold
+        k = abs(t - mean) / biggest                          # 0 = 평균과 같음, 1 = 가장 큰 차이
+        rgb = ",".join(str(round(m + (e - m) * k)) for m, e in zip(middle, end))
+        bars += f'<i style="background:rgb({rgb})" title="{y}년 {t:.1f}℃ (평균보다 {t - mean:+.1f}℃)"></i>'
+    years = list(temps)
+    st.markdown(f'<div class="stripes">{bars}</div><div class="stripes-note"><span>{years[0]}</span>'
+                f'<span>한 줄이 한 해예요. 전국 {len(SAVED)}개 도시 기온이 {len(temps)}년 평균보다 낮으면 파랑, 높으면 빨강</span>'
+                f'<span>{years[-1]}</span></div>', unsafe_allow_html=True)
+
+
+def style_chart(chart):
+    """그래프 글꼴·격자 모양을 화면과 맞추기"""
+    return (chart.configure(font="IBM Plex Sans KR, Malgun Gothic, sans-serif", background="transparent")
+            .configure_axis(gridColor="#2b3941", domainColor="#4a5a62", tickColor="#4a5a62",
+                            labelColor="#aebbbf", titleColor="#aebbbf", titleFontWeight="normal")
+            .configure_axisX(grid=False)
+            .configure_legend(labelColor="#d5dcda")
+            .configure_view(strokeWidth=0))
+
+
+def open_page(pid):
+    st.session_state.page = pid
 
 
 def ask_ai_once(client, request):
@@ -116,20 +155,18 @@ def draw_chart(r, height=320):
         y=alt.Y("temp:Q", title="기온(℃)", scale=alt.Scale(zero=False)),  # 0℃부터 시작하지 않게
         color=alt.Color("kind:N", title=None, legend=alt.Legend(orient="bottom"),
                         scale=alt.Scale(domain=[label, "추세선(예측)"],
-                                        range=[PERIOD_COLOR[r["period"]], "#ff5a5a"])),
+                                        range=[PERIOD_COLOR[r["period"]], TREND_COLOR])),
         strokeDash=alt.StrokeDash("kind:N", legend=None,
                                   scale=alt.Scale(domain=[label, "추세선(예측)"], range=[[1, 0], [6, 4]])),
     )
-    star = alt.Chart(pd.DataFrame([{"year": r["target_year"], "temp": r["future_temp"]}])).mark_point(
-        shape="diamond", size=200, filled=True, color="#ff5a5a",
+    point = alt.Chart(pd.DataFrame([{"year": r["target_year"], "temp": r["future_temp"]}])).mark_point(
+        size=110, filled=True, opacity=1, color=TREND_COLOR,
     ).encode(x="year:Q", y="temp:Q", tooltip=[alt.Tooltip("temp:Q", title="예측 기온", format=".2f")])
-    st.altair_chart((lines + star).properties(height=height), use_container_width=True)
+    st.altair_chart(style_chart((lines + point).properties(height=height)), use_container_width=True, theme=None)
 
 
 # ---------------- 페이지 1: 지역 분석·AI 대화 (순서도 1~8단계) ----------------
 def page_analysis(client):
-    st.markdown('<div class="section-title">🔍 지역 분석·AI 대화</div>', unsafe_allow_html=True)
-
     with st.form("input"):                                   # 1단계: 입력
         c1, c2, c3 = st.columns([1, 1, 2])
         city = c1.text_input("지역", value="서울")
@@ -155,25 +192,26 @@ def page_analysis(client):
 
     r = st.session_state.result
     if r is None:
-        st.info("지역·연도·기온 종류를 고르고 **분석 시작**을 눌러 보세요.")
+        st.caption("지역과 연도를 고르고 분석 시작을 누르면 여기에 그래프와 해설이 나와요.")
         return
 
     left, right = st.columns([1.15, 1], gap="large")
     with left:                                               # 결과: 숫자 + 그래프
-        with st.container(border=True):
-            st.subheader(f"📊 {r['place']} · {r['target_year']}년 · {period_label(r['period'])}")
+        with st.container():
+            st.subheader(f"{r['place']}의 {r['target_year']}년 {period_label(r['period'])}")
             m1, m2, m3 = st.columns(3)
             m1.metric(f"과거 변화 ({r['first_year']}~{r['last_year']})", f"{r['past_change']:+.2f}℃")
             m2.metric(f"{r['target_year']}년 예상", f"{r['future_temp']:.2f}℃",
                       f"{r['rise']:+.2f}℃ (현재 대비)", delta_color="inverse")
-            m3.metric("위험도", f"{RISK_ICON[r['risk']]} {r['risk']}")
+            m3.metric("위험도", r["risk"], RISK_RULE[r["risk"]],
+                      delta_color="off", delta_arrow="off")
             draw_chart(r)
-            st.caption("※ 단순 선형 추세(최소제곱법)로 계산한 값이라 실제 미래와 다를 수 있어요. "
-                       "위험도: 상승폭 1℃ 미만 주의 / 1~2℃ 경고 / 2℃ 이상 위험")
+            st.caption("과거 추세를 직선(최소제곱법)으로 늘려 계산한 값이라 실제 미래와 다를 수 있어요. "
+                       "위험도는 상승폭 1℃ 미만 주의, 1~2℃ 경고, 2℃ 이상 위험으로 나눠요.")
 
     with right:                                              # 7~8단계: AI 해설 + 대화
-        with st.container(border=True):
-            st.subheader("🤖 AI 기후 해설가")
+        with st.container():
+            st.subheader("AI 기후 해설가")
             box = st.container(height=470, autoscroll=True)   # 새 답이 오면 아래로 자동 스크롤
             with box:
                 for m in st.session_state.messages:
@@ -184,17 +222,17 @@ def page_analysis(client):
     if question:
         st.session_state.messages.append({"role": "user", "content": question})
         message = question
-        with st.spinner("AI가 생각하는 중..."):
+        with st.spinner("답을 쓰는 중..."):
             new = check_new_request(client, question, r)          # 새 지역·연도·계절 질문?
             if new is not None:                                   # 예 -> 2~6단계 다시
                 try:
                     new_result = cached_simulate(*new)
                     st.session_state.result = new_result
                     message = question + "\n\n" + result_text(new_result)
-                    note = (f"📊 **{new_result['place']} {new_result['target_year']}년 "
+                    note = (f"**{new_result['place']} {new_result['target_year']}년 "
                             f"{period_label(new_result['period'])}**으로 새로 계산했어요. 그래프가 바뀌었어요.")
                 except ValueError as e:
-                    note = f"⚠️ {e}"
+                    note = str(e)
                 st.session_state.messages.append({"role": "assistant", "content": note})
             answer = explain(st.session_state.chat, message)      # 7단계
         st.session_state.messages.append({"role": "assistant", "content": answer})
@@ -203,8 +241,7 @@ def page_analysis(client):
 
 # ---------------- 페이지 2: 전국 지도 ----------------
 def page_map(client):
-    st.markdown('<div class="section-title">🗺️ 전국 기온 상승 지도</div>', unsafe_allow_html=True)
-    st.caption(f"전국 {len(SAVED)}개 도시의 1980~2025년 기온을 파이썬이 같은 방법(선형회귀)으로 계산해 비교해요.")
+    st.caption(f"전국 {len(SAVED)}개 도시의 1980~2025년 기온을 같은 방법(선형회귀)으로 계산해 비교했어요.")
     if not SAVED:
         st.error("저장된 도시 데이터가 없어요. 먼저 `py make_data.py`를 실행해 주세요.")
         return
@@ -223,7 +260,7 @@ def page_map(client):
     low, high = df[col].min(), df[col].max()
     def color(v):                                            # 값이 클수록 진한 빨강
         t = (v - low) / (high - low) if high > low else 0.5
-        return [255, int(210 - 170 * t), int(150 - 130 * t), 230]
+        return [int(236 - 46 * t), int(205 - 160 * t), int(170 - 136 * t), 240]
     df["color"] = df[col].apply(color)
     df["label"] = df.apply(lambda row: f"{row['name']} {row[col]:+.2f}℃", axis=1)
 
@@ -235,22 +272,22 @@ def page_map(client):
                            get_size=13, get_color=[255, 255, 255], get_pixel_offset=[0, -22],
                            # 지도에 쓸 글자 목록 (한글). 따옴표로 감싸야 pydeck이 글자 그대로 보낸다.
                            character_set='"' + "".join(sorted(set("".join(df["label"])))) + '"',
-                           background=True, get_background_color=[10, 20, 40, 200])
+                           background=True, get_background_color=[18, 27, 32, 200])
         view = pdk.ViewState(latitude=35.9, longitude=127.8, zoom=5.8)
         st.pydeck_chart(pdk.Deck(layers=[circles, labels], initial_view_state=view, map_style="dark"))
     with right:
         ranked = df.sort_values(col, ascending=False)
-        bars = alt.Chart(ranked).mark_bar(color=PERIOD_COLOR[period]).encode(
+        bars = alt.Chart(ranked).mark_bar(color=TREND_COLOR, height=14).encode(
             x=alt.X(f"{col}:Q", title=f"{choice} (℃)"),
             y=alt.Y("name:N", title=None, sort=None, axis=alt.Axis(labelOverlap=False)),
             tooltip=["name", alt.Tooltip(f"{col}:Q", format="+.2f")],
         ).properties(height=480)
-        st.altair_chart(bars, use_container_width=True)
+        st.altair_chart(style_chart(bars), use_container_width=True, theme=None)
         top, bottom = ranked.iloc[0], ranked.iloc[-1]
-        st.markdown(f"**{period_label(period)}** 기준 가장 빨리 더워진 곳: **{top['name']} "
-                    f"({top[col]:+.2f}℃)** · 가장 천천히: **{bottom['name']} ({bottom[col]:+.2f}℃)**")
+        st.markdown(f"{period_label(period)}은 {top['name']}({top[col]:+.2f}℃)에서 가장 많이, "
+                    f"{bottom['name']}({bottom[col]:+.2f}℃)에서 가장 적게 올랐어요.")
 
-    if st.button("🤖 AI에게 이 지도 설명 듣기"):              # 숫자는 파이썬 계산만 보냄
+    if st.button("이 지도 해설 보기"):              # 숫자는 파이썬 계산만 보냄
         table = "\n".join(f"- {row['name']}: 10년당 {row['per_decade']:+.2f}℃, "
                           f"1980~2025 변화 {row['past_change']:+.2f}℃" for _, row in ranked.iterrows())
         request = (f"[분석 결과: 전국 도시별 {period_label(period)} 추세]\n{table}\n\n"
@@ -265,9 +302,7 @@ def page_map(client):
 
 # ---------------- 페이지 3: 계절 비교 ----------------
 def page_season(client):
-    st.markdown('<div class="section-title">🍂 계절 비교</div>', unsafe_allow_html=True)
-    st.caption("같은 도시라도 계절마다 따뜻해지는 속도가 달라요. 파이썬이 계절별로 따로 계산해 비교해요. "
-               "(겨울 = 12월 + 다음 해 1·2월)")
+    st.caption("같은 도시라도 계절마다 따뜻해지는 속도가 달라요. 겨울은 12월과 다음 해 1·2월을 묶어 계산했어요.")
     if not SAVED:
         st.error("저장된 도시 데이터가 없어요. 먼저 `py make_data.py`를 실행해 주세요.")
         return
@@ -279,22 +314,22 @@ def page_season(client):
 
     m = st.columns(4)
     for col, p in zip(m, seasons):
-        col.metric(f"{p} · 10년당", f"{trends[p]['per_decade']:+.2f}℃",
+        col.metric(f"{p}, 10년마다", f"{trends[p]['per_decade']:+.2f}℃",
                    f"과거 변화 {trends[p]['past_change']:+.2f}℃", delta_color="inverse")
 
     grid = st.columns(2)
     for i, p in enumerate(seasons):                         # 계절별 작은 그래프 4개
         with grid[i % 2]:
-            with st.container(border=True):
-                st.markdown(f"**{p}** 평균기온")
+            with st.container():
+                st.markdown(f"**{p} 평균기온**")
                 r, _ = simulate(city, END_YEAR + 25, p)     # 2050년까지 추세선 연장
                 draw_chart(r, height=220)
 
     fastest = max(seasons, key=lambda p: trends[p]["per_decade"])
-    st.markdown(f"**{city}**에서 가장 빨리 따뜻해지는 계절은 **{fastest}** "
-                f"(10년당 {trends[fastest]['per_decade']:+.2f}℃)예요.")
+    st.markdown(f"{city}에서 가장 빨리 따뜻해지는 계절은 **{fastest}**이에요. "
+                f"10년마다 {trends[fastest]['per_decade']:+.2f}℃씩 변했어요.")
 
-    if st.button("🤖 AI에게 계절 차이 설명 듣기"):
+    if st.button("계절 차이 해설 보기"):
         table = "\n".join(f"- {p}: 10년당 {trends[p]['per_decade']:+.2f}℃, "
                           f"1980~2025 변화 {trends[p]['past_change']:+.2f}℃" for p in seasons)
         request = (f"[분석 결과: {city}의 계절별 평균기온 추세]\n{table}\n\n"
@@ -308,35 +343,24 @@ def page_season(client):
                 show_text(saved_answer[1])
 
 
-# ---------------- 맨 위: 소개 + 카드 ----------------
+# ---------------- 맨 위: 제목 + 줄무늬 + 메뉴 ----------------
 if "page" not in st.session_state:
     st.session_state.page = "analysis"
     st.session_state.result = None    # 지금 보고 있는 분석 결과
     st.session_state.messages = []    # 화면에 보여 줄 대화
 
-hero, cards = st.columns([1, 1.55], gap="large")
-with hero:
-    st.markdown("""
-<div class="hero">
-  <span class="hero-badge">🌏 기후분석과 예방 · 소프트웨어 프로젝트</span>
+st.markdown("""
+<div class="top">
   <h1>기후 분석·예측 AI</h1>
-  <p>우리 지역의 <b>1980년부터 2025년까지</b> 실제 기온을 분석하고,<br>
-  미래 기온을 예측해요. 숫자는 <b>파이썬이 계산</b>하고,<br>
-  <b>AI가 쉽게 설명</b>하고 예방 방법을 알려 줘요.</p>
+  <p>1980년부터 2025년까지 우리 지역의 기온이 얼마나 변했는지 보고, 앞으로의 기온을 계산해 봅니다.</p>
 </div>""", unsafe_allow_html=True)
+draw_stripes()
 
-with cards:
-    for col, (pid, icon, title, desc) in zip(st.columns(3), PAGES):
-        with col:
-            on = "_on" if st.session_state.page == pid else ""
-            with st.container(key=f"card_{pid}{on}"):
-                st.markdown(f'<div class="card-icon">{icon}</div><div class="card-title">{title}</div>'
-                            f'<div class="card-desc">{desc}</div>', unsafe_allow_html=True)
-                if st.button("열기 →", key=f"open_{pid}", use_container_width=True):
-                    st.session_state.page = pid
-                    st.rerun()
-
-st.divider()
+with st.container(key="menu", horizontal=True, gap=None):
+    for pid, name in PAGES:
+        on = "_on" if st.session_state.page == pid else ""
+        with st.container(key=f"tab_{pid}{on}", width="content"):
+            st.button(name, key=f"open_{pid}", on_click=open_page, args=(pid,))
 
 # ---------------- 비밀번호 (모르는 사람이 무료 사용량을 쓰지 못하게) ----------------
 password = get_secret("APP_PASSWORD")
@@ -364,5 +388,6 @@ elif st.session_state.page == "map":
 else:
     page_season(client)
 
-st.caption("데이터: Open-Meteo (과거 기온 재분석 자료) · AI: Google Gemini · "
-           "숫자는 모두 파이썬 계산, AI는 설명만 해요.")
+st.divider()
+st.caption("소프트웨어 수업 프로젝트 '기후분석과 예방'. 기온 자료는 Open-Meteo 재분석 자료이고, "
+           "숫자는 모두 파이썬으로 계산했어요. 해설 글은 Google Gemini가 써요.")
